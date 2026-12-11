@@ -1,0 +1,69 @@
+name: BotPack test run
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - github-actions-test
+
+permissions:
+  contents: read
+
+concurrency:
+  group: botpack-test
+  cancel-in-progress: true
+
+jobs:
+  test-run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: npm
+
+      - name: Install native libraries for canvas
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libcairo2-dev libpango1.0-dev libjpeg-dev libgif-dev librsvg2-dev
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Check JavaScript syntax
+        run: |
+          node --check main.js
+          node --check index.js
+          node --check custom.js
+
+      - name: Prepare private Facebook session
+        env:
+          APPSTATE_JSON: ${{ secrets.APPSTATE_JSON }}
+        run: |
+          if [ -z "$APPSTATE_JSON" ]; then
+            echo "::error::Missing repository secret APPSTATE_JSON. Add a fresh Facebook appstate JSON in Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          printf '%s' "$APPSTATE_JSON" > appstate.json
+          node -e "const s=require('./appstate.json'); if (!Array.isArray(s) || !s.length) process.exit(1); console.log('Private appstate format is valid.');"
+
+      - name: Disable self-updating packages for this test
+        run: |
+          node -e "const fs=require('fs'); const p='config.json'; const c=JSON.parse(fs.readFileSync(p)); c.UPDATE={...(c.UPDATE||{}),Package:false}; c.removeSt=false; fs.writeFileSync(p,JSON.stringify(c,null,2));"
+
+      - name: Start bot for a bounded test window
+        run: |
+          set +e
+          timeout --signal=TERM --kill-after=10s 90s node main.js
+          code=$?
+          if [ "$code" -eq 124 ] || [ "$code" -eq 143 ]; then
+            echo "Bot stayed running for the full 90-second test window."
+            exit 0
+          fi
+          echo "Bot exited before the test window (exit code: $code)."
+          exit "$code"
