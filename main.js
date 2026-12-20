@@ -33,7 +33,8 @@ function startProject() {
 
         child.on("close", (codeExit) => {
             if (codeExit !== 0) {
-                startProject();
+                console.error("Bot process exited with code", codeExit, "- retrying in 5 seconds.");
+                setTimeout(startProject, 5000);
             }
         });
 
@@ -162,8 +163,12 @@ global.getText = function(...args) {
 };
 
 try {
-  var appStateFile = resolve(join(global.client.mainPath, config.APPSTATEPATH || "appstate.json"));
-  var appState = ((process.env.REPL_OWNER || process.env.PROCESSOR_IDENTIFIER) && (fs.readFileSync(appStateFile, 'utf8'))[0] != "[" && config.encryptSt) ? JSON.parse(global.utils.decryptState(fs.readFileSync(appStateFile, 'utf8'), (process.env.REPL_OWNER || process.env.PROCESSOR_IDENTIFIER))) : require(appStateFile);
+  var appStateFile = process.env.APPSTATEPATH ? resolve(process.env.APPSTATEPATH) : resolve(join(global.client.mainPath, config.APPSTATEPATH || "appstate.json"));
+  var appState = process.env.APPSTATE_JSON
+    ? JSON.parse(process.env.APPSTATE_JSON)
+    : (((process.env.REPL_OWNER || process.env.PROCESSOR_IDENTIFIER) && (fs.readFileSync(appStateFile, 'utf8'))[0] != "[" && config.encryptSt)
+      ? JSON.parse(global.utils.decryptState(fs.readFileSync(appStateFile, 'utf8'), (process.env.REPL_OWNER || process.env.PROCESSOR_IDENTIFIER)))
+      : require(appStateFile));
   logger.loader("Found the bot's appstate.")
 } catch (e) {
   logger.loader("Can't find the bot's appstate.", "error");
@@ -200,7 +205,6 @@ function onBot() {
     custom({ api });
     const fbstate = api.getAppState();
     api.setOptions(global.config.FCAOption);
-      fs.writeFileSync('appstate.json', JSON.stringify(api.getAppState()));
     let d = api.getAppState();
     d = JSON.stringify(d, null, '\x09');
     const raw = {
