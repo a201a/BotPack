@@ -76,7 +76,7 @@ function setOptions(globalOptions, options) {
   });
 }
 
-function buildAPI(globalOptions, html, jar) {
+function buildAPI(globalOptions, html, jar, responseMeta = {}) {
   const maybeCookie = jar.getCookies("https://www.facebook.com").filter(function (val) {
     return val.cookieString().split("=")[0] === "c_user";
   });
@@ -136,6 +136,23 @@ function buildAPI(globalOptions, html, jar) {
         //log.info("login", `Got this account's message region: ${region}`);
         //log.info("login", `[Unused] Polling endpoint: ${legacyFBMQTTMatch[6]}`);
       } else {
+        // Safe diagnostics only: never log HTML, cookies, appstate, IDs, tokens, or query strings.
+        const htmlText = String(html || "");
+        const contentType = responseMeta.headers && responseMeta.headers["content-type"]
+          ? String(responseMeta.headers["content-type"]).split(";")[0]
+          : "unknown";
+        const diagnostics = {
+          statusCode: Number.isFinite(responseMeta.statusCode) ? responseMeta.statusCode : "unknown",
+          contentType,
+          bodyLength: htmlText.length,
+          hasLoginForm: /name=["'](?:email|pass)["']|login_form/i.test(htmlText),
+          hasCheckpoint: /checkpoint|two_factor|approvals_code/i.test(htmlText),
+          hasMessengerMarkers: /messenger|thread_list|mercury|MqttWebConfig/i.test(htmlText),
+          hasAppIdMarker: htmlText.includes("219994525426954"),
+          hasSequenceMarker: /irisSeqID|iris_seq_id/i.test(htmlText),
+          hasEndpointMarker: /endpoint/i.test(htmlText)
+        };
+        log.warn("login", "MQTT diagnostics (sanitized): " + JSON.stringify(diagnostics));
         log.warn("login", "Cannot get MQTT region & sequence ID.");
         noMqttData = html;
       }
@@ -315,7 +332,7 @@ function loginHelper(appState, email, password, globalOptions, callback, prCallb
     })
     .then(function (res) {
       const html = res.body;
-      const stuff = buildAPI(globalOptions, html, jar);
+      const stuff = buildAPI(globalOptions, html, jar, res);
       ctx = stuff[0];
       _defaultFuncs = stuff[1];
       api = stuff[2];
