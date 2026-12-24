@@ -141,8 +141,11 @@ function buildAPI(globalOptions, html, jar, responseMeta = {}) {
         const contentType = responseMeta.headers && responseMeta.headers["content-type"]
           ? String(responseMeta.headers["content-type"]).split(";")[0]
           : "unknown";
-        const titleMatch = htmlText.match(/<title[^>]*>([\\s\\S]{0,200}?)<\\/title>/i);
-        const titleText = titleMatch ? titleMatch[1].replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").trim().toLowerCase() : "";
+        const lowerHtml = htmlText.toLowerCase();
+        const titleStart = lowerHtml.indexOf("<title");
+        const titleOpenEnd = titleStart >= 0 ? htmlText.indexOf(">", titleStart) : -1;
+        const titleClose = titleOpenEnd >= 0 ? lowerHtml.indexOf("</title>", titleOpenEnd) : -1;
+        const titleText = titleClose >= 0 ? htmlText.slice(titleOpenEnd + 1, titleClose).trim().toLowerCase() : "";
         const diagnostics = {
           statusCode: Number.isFinite(responseMeta.statusCode) ? responseMeta.statusCode : "unknown",
           contentType,
