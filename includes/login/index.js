@@ -146,9 +146,19 @@ function buildAPI(globalOptions, html, jar, responseMeta = {}) {
         const titleOpenEnd = titleStart >= 0 ? htmlText.indexOf(">", titleStart) : -1;
         const titleClose = titleOpenEnd >= 0 ? lowerHtml.indexOf("</title>", titleOpenEnd) : -1;
         const titleText = titleClose >= 0 ? htmlText.slice(titleOpenEnd + 1, titleClose).trim().toLowerCase() : "";
+        let responseHostPath = "unknown";
+        try {
+          const requestUri = responseMeta.request && responseMeta.request.uri;
+          const rawUrl = requestUri && (requestUri.href || String(requestUri));
+          if (rawUrl) {
+            const parsedUrl = new URL(rawUrl);
+            responseHostPath = parsedUrl.host + parsedUrl.pathname;
+          }
+        } catch (_) { }
         const diagnostics = {
           statusCode: Number.isFinite(responseMeta.statusCode) ? responseMeta.statusCode : "unknown",
           contentType,
+          responseHostPath,
           bodyLength: htmlText.length,
           titleCategory: !titleText ? "missing" : /facebook/.test(titleText) ? "facebook" : /login|log in|sign in/.test(titleText) ? "login" : /error|blocked|unavailable|temporarily/.test(titleText) ? "error_or_blocked" : "other",
           hasMetaRefresh: /<meta[^>]+http-equiv=["']?refresh/i.test(htmlText),
