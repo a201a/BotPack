@@ -129,9 +129,10 @@ global.loading = require("./utils/log.js");
 app.get("/", function (req, res) {
   res.sendFile(path.join(__dirname, "/includes/cover/index.html"));
 });
-app.listen(2024, () => {
+const PORT = Number(process.env.PORT) || 2024;
+app.listen(PORT, "0.0.0.0", () => {
   global.loading.log(
-    `Bot is running on port: 2024`,
+    `Bot is running on port: ${PORT}`,
     "SYSTEM",
   );
 });
