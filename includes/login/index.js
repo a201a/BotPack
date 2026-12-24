@@ -141,12 +141,19 @@ function buildAPI(globalOptions, html, jar, responseMeta = {}) {
         const contentType = responseMeta.headers && responseMeta.headers["content-type"]
           ? String(responseMeta.headers["content-type"]).split(";")[0]
           : "unknown";
+        const titleMatch = htmlText.match(/<title[^>]*>([\\s\\S]{0,200}?)<\\/title>/i);
+        const titleText = titleMatch ? titleMatch[1].replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").trim().toLowerCase() : "";
         const diagnostics = {
           statusCode: Number.isFinite(responseMeta.statusCode) ? responseMeta.statusCode : "unknown",
           contentType,
           bodyLength: htmlText.length,
+          titleCategory: !titleText ? "missing" : /facebook/.test(titleText) ? "facebook" : /login|log in|sign in/.test(titleText) ? "login" : /error|blocked|unavailable|temporarily/.test(titleText) ? "error_or_blocked" : "other",
+          hasMetaRefresh: /<meta[^>]+http-equiv=["']?refresh/i.test(htmlText),
+          hasFacebookBrand: /facebook/i.test(htmlText),
           hasLoginForm: /name=["'](?:email|pass)["']|login_form/i.test(htmlText),
           hasCheckpoint: /checkpoint|two_factor|approvals_code/i.test(htmlText),
+          hasChallengeMarkers: /captcha|challenge|verify you|security check/i.test(htmlText),
+          hasConsentMarkers: /consent|cookie settings|privacy choices/i.test(htmlText),
           hasMessengerMarkers: /messenger|thread_list|mercury|MqttWebConfig/i.test(htmlText),
           hasAppIdMarker: htmlText.includes("219994525426954"),
           hasSequenceMarker: /irisSeqID|iris_seq_id/i.test(htmlText),
