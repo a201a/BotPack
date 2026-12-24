@@ -155,6 +155,39 @@ function buildAPI(globalOptions, html, jar, responseMeta = {}) {
             responseHostPath = parsedUrl.host + parsedUrl.pathname;
           }
         } catch (_) { }
+        // Safe transport trace: record only URL host/path and header names, never values.
+        const safeHostPath = (value) => {
+          try {
+            const parsed = new URL(typeof value === "string" ? value : (value && value.href) || String(value));
+            return parsed.host + parsed.pathname;
+          } catch (_) {
+            return "unknown";
+          }
+        };
+        const requestObject = responseMeta.request || {};
+        const redirectEntries = requestObject._redirect && Array.isArray(requestObject._redirect.redirects)
+          ? requestObject._redirect.redirects
+          : [];
+        const redirectTrace = redirectEntries.map((entry) => ({
+          statusCode: Number.isFinite(entry.statusCode) ? entry.statusCode : "unknown",
+          method: typeof entry.method === "string" ? entry.method : "unknown",
+          destination: safeHostPath(entry.redirectUri || entry.url)
+        }));
+        const responseHeaderNames = responseMeta.headers ? Object.keys(responseMeta.headers).map((name) => name.toLowerCase()).sort() : [];
+        const requestHeaderNames = requestObject.headers ? Object.keys(requestObject.headers).map((name) => name.toLowerCase()).sort() : [];
+        const htmlStructure = {
+          hasDoctype: /^\\s*<!doctype\\s+html/i.test(htmlText),
+          hasHtmlTag: /<html(?:\\s|>)/i.test(htmlText),
+          hasHeadTag: /<head(?:\\s|>)/i.test(htmlText),
+          hasBodyTag: /<body(?:\\s|>)/i.test(htmlText),
+          scriptCount: (htmlText.match(/<script(?:\\s|>)/gi) || []).length,
+          formCount: (htmlText.match(/<form(?:\\s|>)/gi) || []).length,
+          metaCount: (htmlText.match(/<meta(?:\\s|>)/gi) || []).length,
+          hasCloudflareMarker: /cloudflare|cf-chl|__cf_bm/i.test(htmlText),
+          hasProxyErrorMarker: /proxy error|gateway error|upstream connect error|tunnel connection failed/i.test(htmlText),
+          hasGenericErrorMarker: /access denied|request blocked|service unavailable|bad gateway|forbidden/i.test(htmlText),
+          hasNextDataMarker: /__NEXT_DATA__/i.test(htmlText)
+        };
         const diagnostics = {
           statusCode: Number.isFinite(responseMeta.statusCode) ? responseMeta.statusCode : "unknown",
           contentType,
@@ -174,7 +207,13 @@ function buildAPI(globalOptions, html, jar, responseMeta = {}) {
           hasMessengerMarkers: /messenger|thread_list|mercury|MqttWebConfig/i.test(htmlText),
           hasAppIdMarker: htmlText.includes("219994525426954"),
           hasSequenceMarker: /irisSeqID|iris_seq_id/i.test(htmlText),
-          hasEndpointMarker: /endpoint/i.test(htmlText)
+          hasEndpointMarker: /endpoint/i.test(htmlText),
+          requestMethod: typeof requestObject.method === "string" ? requestObject.method : "unknown",
+          requestHeaderNames,
+          responseHeaderNames,
+          redirectCount: redirectTrace.length,
+          redirectTrace,
+          htmlStructure
         };
         log.warn("login", "MQTT diagnostics (sanitized): " + JSON.stringify(diagnostics));
         log.warn("login", "Cannot get MQTT region & sequence ID.");
